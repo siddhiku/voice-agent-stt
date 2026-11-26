@@ -1,0 +1,98 @@
+# Dataset mix for Hinglish + English technical-support STT.
+#
+# !! VERIFY AT RUNTIME !!
+# HF dataset schemas and the exact set of available configs change over time.
+# Run the inspector first and fix the `hf_config` values to match:
+#
+#     python -m voice_agent.data.prepare --config configs/dataset_mix_hinglish.yaml --inspect
+#
+# The inspector prints the available configs and the real column names for each
+# source, and the loader below is deliberately schema-agnostic (text_keys /
+# audio_keys are priority-ordered candidates, not hard requirements).
+
+target_sample_rate: 16000
+disk_budget_gb: 12.0        # hard stop; Kaggle working disk is ~20GB
+include_augmented_copies: true   # emit original + augmented variant when sampled
+shuffle_buffer: 1000
+seed: 42
+splits:
+  train: 0.98
+  dev: 0.01
+  test: 0.01
+
+augment:
+  speed_perturb:
+    enabled: true
+    p: 0.30
+    factors: [0.90, 0.95, 1.00, 1.05, 1.10]
+  add_noise:
+    enabled: true
+    p: 0.30
+    noise_dir: null          # point at a MUSAN/room-noise folder of 16k wavs; null = skip
+    snr_db: [5.0, 20.0]
+  reverb:
+    enabled: true
+    p: 0.20
+    t60_s: [0.15, 0.60]      # synthetic RIR, no external RIR corpus needed
+  telephony:
+    enabled: true
+    p: 0.35
+    narrowband: true         # 8kHz G.711 mu-law round trip + 300-3400Hz bandpass
+    packet_loss_p: 0.0       # set 0.01-0.02 to emulate WebRTC loss
+    band_lo_hz: 300.0
+    band_hi_hz: 3400.0
+  peak_normalize_dbfs: -3.0
+
+sources:
+  # Spontaneous + conversational Hindi: the closest free proxy for real
+  # Hinglish call-centre speech. Large -> always streamed with a hour cap.
+  - name: indicvoices_hi
+    hf_path: ai4bharat/IndicVoices
+    hf_config: hindi
+    splits: [train, valid]
+    lang: hi
+    max_hours: 6.0
+    text_keys: [text, normalized_text, verbatim, transcript, sentence]
+    audio_keys: [audio, audio_filepath, speech, wav, path]
+
+  # Read/written Hindi. Distinct speakers/domains add accent coverage that
+  # IndicVoices' studio-ish setup misses.
+  - name: common_voice_hi
+    hf_path: mozilla-foundation/common_voice_17_0
+    hf_config: hi
+    splits: [train, validation]
+    lang: hi
+    max_hours: 3.0
+    text_keys: [sentence, text, transcript]
+    audio_keys: [audio, path, audio_filepath]
+
+  # English (Indian speakers dominate Common Voice's `en` tail). Provides the
+  # Latin-script half of the code-switching distribution.
+  - name: common_voice_en
+    hf_path: mozilla-foundation/common_voice_17_0
+    hf_config: en
+    splits: [train, validation]
+    lang: en
+    max_hours: 4.0
+    text_keys: [sentence, text, transcript]
+    audio_keys: [audio, path, audio_filepath]
+
+  # Curated read speech, very clean: keeps the model from over-fitting to noise.
+  - name: fleurs_hi_in
+    hf_path: google/fleurs
+    hf_config: hi_in
+    splits: [train, validation]
+    lang: hi
+    max_hours: 2.0
+    text_keys: [transcription, raw_transcription, text]
+    audio_keys: [audio, path]
+
+  # The single highest-value source for DOMAIN accuracy: your own support
+  # recordings / synthetic TTS renders of support scripts. This is what lets you
+  # beat a black-box API on your entity set. Fill it in; see the manifest spec in
+  # src/voice_agent/data/prepare.py.
+  - name: local_domain
+    hf_path: null
+    manifest: data/raw/domain_manifest.jsonl
+    lang: mixed
+    max_hours: 4.0

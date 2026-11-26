@@ -1,0 +1,109 @@
+# Hotword / context-bias list for technical customer support (Hinglish + EN).
+#
+# Two consumers:
+#   1. prepare.py  -> stores this list so it can be woven into the LM's
+#                     decoder-side biasing / initial_prompt during eval.
+#   2. Phase 2 STT  -> passed to faster-whisper as `hotwords` + `initial_prompt`.
+#
+# Keep this list SMALL and high-precision (~150-400 items). Whisper's biasing is
+# implemented via the decoder prompt, so an over-long list degrades WER instead
+# of improving it. Order = descending business importance.
+
+# --- product / platform names (Hinglish + English spellings) ---
+netflix
+whatsapp
+instagram
+jio
+airtel
+paytm
+phonepe
+upi
+google pay
+gpay
+amazon
+flipkart
+swiggy
+zomato
+hotstar
+truecaller
+
+# --- plan / tier names (often spoken in English inside Hindi sentences) ---
+premium
+basic plan
+family plan
+recharge
+data pack
+unlimited
+postpaid
+prepaid
+validity
+roaming
+
+# --- support workflow vocabulary ---
+ticket
+ticket number
+complaint
+refund
+replacement
+escalate
+escalation
+resolution
+troubleshooting
+restart
+reinstall
+clear cache
+update
+downgrade
+upgrade
+subscription
+auto-debit
+invoice
+receipt
+otp
+one time password
+kyc
+sim
+network
+signal
+bandwidth
+latency
+buffering
+logout
+login
+password reset
+
+# --- error / status codes (repeat the exact surface forms) ---
+err-500
+err-502
+err-503
+e400
+e401
+e403
+e404
+e429
+e500
+ts-
+inc-
+sr-
+0x80070005
+0x80004005
+
+# --- Hinglish function words that Whisper mis-segments when out of context ---
+kya
+kyun
+kyun
+kaise
+kab
+kahan
+nahi
+haan
+thoda
+please
+sir
+madam
+ek minute
+hold kijiye
+line par
+issue aa raha hai
+kaam nahi kar raha
+connection

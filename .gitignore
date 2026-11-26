@@ -1,0 +1,24 @@
+# Data / artifacts (never commit; regenerate from prepare.py)
+data/
+artifacts/
+runs/
+outputs/
+wandb/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

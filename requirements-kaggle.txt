@@ -1,0 +1,40 @@
+# Phase 1 + Phase 2 dependencies for a free Kaggle (T4 16GB) / Colab (T4) runtime.
+#
+# IMPORTANT
+#   Kaggle and Colab ship torch + torchaudio already compiled for the T4.
+#   Do NOT `pip install torch` / `torchaudio` from this file or you will pull a
+#   CUDA-mismatched wheel and lose GPU access. Only install the extras below.
+#
+#   Recommended first cell on Kaggle/Colab:
+#       pip install -q -U -r requirements-kaggle.txt
+#
+# Pins are a known-good combination for T4 fp16 + LoRA + Seq2SeqTrainer.
+# `transformers` is pinned because Seq2SeqTrainer/eval_strategy semantics differ
+# across releases. If you must move versions, re-check train_stt.py compat shims.
+
+# ---- core training stack -------------------------------------------------
+transformers==4.46.3
+datasets==3.1.0
+accelerate==1.1.1
+peft==0.13.2
+bitsandbytes==0.44.1
+
+# ---- metrics -------------------------------------------------------------
+evaluate==0.4.3
+jiwer==3.0.4
+
+# ---- audio / dsp ---------------------------------------------------------
+soundfile==0.12.1
+librosa==0.10.2.post1
+scipy==1.14.1
+numpy==1.26.4
+
+# ---- export / runtime inference -----------------------------------------
+ctranslate2==4.4.0
+faster-whisper==1.0.3
+onnxruntime==1.20.0            # only needed if you take the ONNX export path
+
+# ---- misc ----------------------------------------------------------------
+pyyaml==6.0.2
+tensorboard==2.18.0
+tqdm==4.66.5

@@ -1,0 +1,83 @@
+# LoRA fine-tuning config for Hinglish + English technical-support STT.
+# Base model is forced to Whisper-large-v3-turbo: it is the only listed model
+# that is multilingual AND fine-tunable in fp16 LoRA on a single 16GB T4.
+# parakeet-tdt-1.1b / nemotron-speech-streaming-en-0.6b are English-only.
+
+run_name: whisper-turbo-hinglish-techsupport-lora
+seed: 42
+
+model:
+  base_model: openai/whisper-large-v3-turbo
+  # null => multilingual conditioning. Required for Hinglish; do NOT set "en"
+  # or Whisper will romanize/translate Hindi away.
+  language: null
+  task: transcribe
+  attn_implementation: sdpa        # T4 has no flash-attn; sdpa is the fast safe path
+  freeze_encoder: false            # encoder LoRA is what buys accent robustness
+  dtype: fp16
+
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.05
+  bias: none
+  target_modules: [q_proj, v_proj, k_proj, out_proj, fc1, fc2]
+
+data:
+  processed_dir: data/processed
+  train_glob: data/processed/train/*.parquet
+  dev_glob: data/processed/dev/*.parquet
+  test_glob: data/processed/test/*.parquet
+  train_sampling_rate: 16000
+  max_label_len: 448
+  max_audio_seconds: 30.0          # Whisper's receptive field
+  min_audio_seconds: 0.4
+  num_workers: 2
+  # Speed perturbation / noise / codec augmentation is applied in prepare.py so
+  # it is paid for ONCE on disk rather than every epoch on the GPU.
+  augment_in_trainer: false
+
+train:
+  output_dir: artifacts/stt-lora-hinglish
+  per_device_train_batch_size: 8
+  per_device_eval_batch_size: 8
+  gradient_accumulation_steps: 4   # effective batch = 32
+  learning_rate: 0.001             # LoRA tolerates a much higher LR than full FT
+  warmup_ratio: 0.05
+  num_train_epochs: 3
+  max_steps: -1
+  lr_scheduler_type: linear
+  fp16: true                       # Turing (T4) has no usable bf16
+  bf16: false
+  optim: adamw_bnb_8bit            # bitsandbytes 8-bit AdamW
+  gradient_checkpointing: true
+  save_steps: 200
+  eval_steps: 200
+  logging_steps: 25
+  save_total_limit: 2
+  predict_with_generate: true
+  generation_max_length: 225
+  metric_for_best_model: wer
+  greater_is_better: false
+  load_best_model_at_end: true
+  dataloader_num_workers: 2
+  report_to: [tensorboard]
+  hub_model_id: null               # set to "<user>/<repo>" to push the adapter
+
+eval:
+  # Entity-aware decoding: these settings suppress Whisper's two classic
+  # hallucination modes (silence loops + number/entity drift).
+  temperature: 0.0
+  condition_on_previous_text: false
+  no_speech_threshold: 0.6
+  log_prob_threshold: -1.0
+  compression_ratio_threshold: 2.4
+  # Weight multiplier applied to entity tokens inside the domain WER report.
+  entity_token_weight: 3.0
+
+export:
+  merged_dir: artifacts/stt-merged-fp16
+  ct2_dir: artifacts/stt-ct2-int8
+  quantization: int8               # use int8_float16 for GPU-class throughput
+  compute_type_gpu: int8_float16
+  compute_type_cpu: int8
