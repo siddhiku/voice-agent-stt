@@ -68,8 +68,21 @@ def load_eval_waveforms(cfg, max_samples: int, split_preference: Sequence[str] =
 # --------------------------------------------------------------------------- #
 # conditions
 # --------------------------------------------------------------------------- #
-def transcribe_hf(model_dir: str, cfg, waveforms: List[np.ndarray], batch_size: int = 8):
-    """Greedy generation with the HF checkpoint (baseline or merged)."""
+def transcribe_hf(
+    model_dir: str,
+    cfg,
+    waveforms: List[np.ndarray],
+    batch_size: int = 8,
+    initial_prompt: Optional[str] = None,
+):
+    """Greedy generation with the HF checkpoint (baseline or merged).
+
+    ``initial_prompt`` biases decoding toward the domain hotwords the same way
+    faster-whisper's ``hotwords`` does, so an un-tuned baseline is not compared
+    against a biased fine-tuned model. If the installed transformers build
+    rejects ``prompt_ids`` we fall back to unbiased decoding with a warning
+    rather than failing the run.
+    """
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
     model_cfg = cfg.get("model", {}) or {}
@@ -88,6 +101,15 @@ def transcribe_hf(model_dir: str, cfg, waveforms: List[np.ndarray], batch_size: 
     model.generation_config.suppress_tokens = []
     model.generation_config.begin_suppress_tokens = None
 
+    max_new_tokens = int((cfg.get("train", {}) or {}).get("generation_max_length", 225))
+    prompt_ids = None
+    if initial_prompt:
+        try:
+            prompt_ids = processor.get_prompt_ids(initial_prompt, return_tensors="pt").to(device)
+        except Exception as exc:  # noqa: BLE001 - any failure just means unbiased decoding
+            logger.warning("could not build prompt_ids for hotword biasing (%s); decoding unbiased", exc)
+    use_prompt = prompt_ids is not None
+
     texts: List[str] = []
     latencies: List[float] = []
     for start in range(0, len(waveforms), batch_size):
@@ -97,10 +119,18 @@ def transcribe_hf(model_dir: str, cfg, waveforms: List[np.ndarray], batch_size: 
         ).input_features.to(device, dtype=dtype)
         began = time.perf_counter()
         with torch.no_grad():
-            generated = model.generate(
-                features,
-                max_new_tokens=int((cfg.get("train", {}) or {}).get("generation_max_length", 225)),
-            )
+            try:
+                if use_prompt:
+                    generated = model.generate(features, max_new_tokens=max_new_tokens, prompt_ids=prompt_ids)
+                else:
+                    generated = model.generate(features, max_new_tokens=max_new_tokens)
+            except Exception as exc:  # noqa: BLE001
+                if not use_prompt:
+                    raise
+                logger.warning("prompt_ids rejected by this transformers build (%s); decoding unbiased", exc)
+                use_prompt = False
+                began = time.perf_counter()
+                generated = model.generate(features, max_new_tokens=max_new_tokens)
         elapsed_ms = (time.perf_counter() - began) * 1000.0
         batch_texts = processor.tokenizer.batch_decode(generated, skip_special_tokens=True)
         texts.extend(batch_texts)

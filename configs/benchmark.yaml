@@ -1,0 +1,66 @@
+# Head-to-head STT benchmark: our fine-tuned model vs ElevenLabs Scribe.
+#
+#   python -m voice_agent.eval.domain_set --all
+#   python -m voice_agent.eval.benchmark --config configs/benchmark.yaml
+#
+# Scored over the SAME scripted recordings with the SAME rules for every system
+# (see src/voice_agent/eval/benchmark.py docstring for the fairness contract).
+
+# Audio + references produced by domain_set.py --assemble.
+manifest: data/domain/eval_manifest.jsonl
+
+# Reused for model paths (merged/ct2 dirs, base model) and the eval thresholds
+# (temperature, anti-hallucination cutoffs). Keep them in sync with training.
+base_config: configs/stt_lora_whisper_turbo.yaml
+
+conditions:
+  baseline:
+    enabled: true
+    label: "Whisper-large-v3-turbo (un-tuned, hotword-biased)"
+    # $0: runs on the free T4/Colab tier.
+
+  ours-merged:
+    enabled: true
+    label: "Ours (LoRA merged fp16, hotword-biased)"
+
+  ours-ct2:
+    enabled: true
+    label: "Ours (CTranslate2 INT8, faster-whisper)"
+    # This is what Phase 2 actually serves.
+
+  elevenlabs:
+    enabled: true
+    label: "ElevenLabs Scribe"
+    endpoint: https://api.elevenlabs.io/v1/speech-to-text
+    # Current Scribe models: scribe_v3 (most accurate, supports
+    # additional_language_codes + number_formatting), scribe_v2. Same endpoint.
+    model_id: scribe_v3
+    api_key_env: ELEVENLABS_API_KEY       # export ELEVENLABS_API_KEY=... before running
+    hotwords: configs/hotwords_techsupport.txt
+    keyterms: true                        # give Scribe the same domain bias we use
+    keyterms_limit: 100                   # >100 keyterms triggers a min 20s billable duration
+    language_code: null                   # null => auto-detect (required for Hinglish)
+    # Optional: only supported by scribe_v3. Setting e.g. [hi] gives Scribe its
+    # best shot at code-switching -- the fair analogue of our multilingual decode.
+    # Report whichever setting you use; the benchmark records it in `notes`.
+    additional_language_codes: []
+    entity_detection: false
+    # Approximate batch STT list price ($/hour of audio). VERIFY current pricing
+    # before quoting the cost column; keyterms add +20% (applied automatically).
+    cost_per_hour_usd: 0.20
+    timeout_s: 120
+
+  wispr-flow:
+    enabled: false
+    label: "Wispr Flow (Voice Interface API)"
+    # Approval-only partner API; not open to new partners, so it cannot be
+    # benchmarked programmatically. Run the same recordings manually if you get
+    # access, then score them with voice_agent.eval.metrics.
+
+scoring:
+  entity_token_weight: 3.0        # weight of an entity-token error inside entity-weighted WER
+  english_category: english       # which `category` counts as the general-English group
+
+batch_size: 8
+
+output: artifacts/benchmark_report.json

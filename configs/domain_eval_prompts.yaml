@@ -1,0 +1,313 @@
+# Scripted domain eval set for the "beat the commercial black box" benchmark.
+#
+# WHAT THIS IS
+#   A read-speech test set: you record yourself (or a colleague) reading each
+#   `text` below, once. Because it is read speech, the prompt text IS the
+#   ground truth -- no manual transcription needed.
+#
+# WHY IT IS SCRIPTED
+#   Random audio cannot prove a domain claim. Every utterance here deliberately
+#   contains the things commercial STT gets wrong on Hinglish support calls:
+#   error codes (err-503), ticket ids (ts-8891), versions, plan names, and
+#   Hindi/English code-switching in one breath.
+#
+# THE `alt` FIELD (important for fairness)
+#   Hinglish can legitimately be written in Devanagari OR Latin script. If we
+#   scored only one form we would be measuring the script a model happens to
+#   choose, not its accuracy. So any utterance with Devanagari gets one or more
+#   `alt` romanisations; the scorer takes the best-matching variant per
+#   utterance. This is applied to EVERY system identically, so it cannot
+#   favour yours.
+#
+# WORKFLOW
+#   python -m voice_agent.eval.domain_set --build-sheet     # -> recording_sheet.csv
+#   <record data/domain/audio/<id>.wav for each row>
+#   python -m voice_agent.eval.domain_set --assemble        # -> eval_manifest.jsonl
+#   python -m voice_agent.eval.domain_set --report          # coverage check
+#   python -m voice_agent.eval.benchmark --config configs/benchmark.yaml
+
+meta:
+  sample_rate: 16000
+  audio_dir: data/domain/audio
+  sheet_path: data/domain/recording_sheet.csv
+  manifest_path: data/domain/eval_manifest.jsonl
+  # target count; more is better but 60-200 is plenty to separate systems
+  target_utterances: 120
+
+categories:
+  - {id: billing,       label: "Billing, refunds, double charges"}
+  - {id: network,       label: "Connectivity, speed, buffering"}
+  - {id: login,         label: "Auth, OTP, password reset"}
+  - {id: install,       label: "App install / update failures"}
+  - {id: plan,          label: "Plan changes, recharge, renewal"}
+  - {id: device,        label: "Device / SIM / router problems"}
+  - {id: error_code,    label: "User spells out an error code"}
+  - {id: ticket_status, label: "Complaint / ticket status"}
+  - {id: english,       label: "Pure English (bilingual product)"}
+
+utterances:
+  # ------------------------------------------------------------------ billing
+  - id: bil_001
+    category: billing
+    text: "सर, मेरे account से 499 rupees दो बार कट गए हैं, refund कब आएगा?"
+    alt: ["sir mere account se 499 rupees do baar kat gaye hain refund kab aayega"]
+  - id: bil_002
+    category: billing
+    text: "मेरा auto-debit fail हो गया पर plan still active दिखा रहा है"
+    alt: ["mera auto debit fail ho gaya par plan still active dikha raha hai"]
+  - id: bil_003
+    category: billing
+    text: "invoice download नहीं हो रहा, err-503 आ रहा है"
+    alt: ["invoice download nahi ho raha err-503 aa raha hai"]
+  - id: bil_004
+    category: billing
+    text: "premium plan का recharge किया था लेकिन validity नहीं बढ़ी"
+    alt: ["premium plan ka recharge kiya tha lekin validity nahi badhi"]
+  - id: bil_005
+    category: billing
+    text: "Refund सात दिन से pending है, ticket number ts-8891 है"
+    alt: ["refund saat din se pending hai ticket number ts-8891 hai"]
+  - id: bil_006
+    category: billing
+    text: "मुझे गलत amount charge हुआ है, 1299 rupees instead of 999"
+    alt: ["mujhe galat amount charge hua hai 1299 rupees instead of 999"]
+  - id: bil_007
+    category: billing
+    text: "please cancel my subscription और receipt email कर दीजिए"
+    alt: ["please cancel my subscription aur receipt email kar dijiye"]
+  - id: bil_008
+    category: billing
+    text: "paytm से UPI payment किया था, पर confirmation नहीं आया"
+    alt: ["paytm se UPI payment kiya tha par confirmation nahi aaya"]
+
+  # ------------------------------------------------------------------ network
+  - id: net_001
+    category: network
+    text: "सर, network बहुत slow है, bandwidth 2 mbps से ऊपर नहीं जा रहा"
+    alt: ["sir network bahut slow hai bandwidth 2 mbps se upar nahi ja raha"]
+  - id: net_002
+    category: network
+    text: "Jio का signal घर के अंदर आता ही नहीं, क्या करें?"
+    alt: ["jio ka signal ghar ke andar aata hi nahi kya karein"]
+  - id: net_003
+    category: network
+    text: "broadband connection बार-बार disconnect हो रहा है"
+    alt: ["broadband connection baar baar disconnect ho raha hai"]
+  - id: net_004
+    category: network
+    text: "मेरा data pack खत्म हो गया पर unlimited दिखा रहा है"
+    alt: ["mera data pack khatam ho gaya par unlimited dikha raha hai"]
+  - id: net_005
+    category: network
+    text: "WiFi router को restart किया फिर भी buffering हो रही है"
+    alt: ["wifi router ko restart kiya phir bhi buffering ho rahi hai"]
+  - id: net_006
+    category: network
+    text: "ping बहुत high है, latency 300 ms आ रहा है"
+    alt: ["ping bahut high hai latency 300 ms aa raha hai"]
+  - id: net_007
+    category: network
+    text: "roaming on करने पर internet नहीं चल रहा"
+    alt: ["roaming on karne par internet nahi chal raha"]
+  - id: net_008
+    category: network
+    text: "hotstar पर video load नहीं हो रहा, error e429 आ रहा है"
+    alt: ["hotstar par video load nahi ho raha error e429 aa raha hai"]
+
+  # -------------------------------------------------------------------- login
+  - id: log_001
+    category: login
+    text: "OTP आ ही नहीं रहा, one time password कई बार request किया"
+    alt: ["OTP aa hi nahi raha one time password kai baar request kiya"]
+  - id: log_002
+    category: login
+    text: "password reset करने पर e401 error आ रहा है"
+    alt: ["password reset karne par e401 error aa raha hai"]
+  - id: log_003
+    category: login
+    text: "मेरा account locked हो गया, logout हो गया बार-बार"
+    alt: ["mera account locked ho gaya logout ho gaya baar baar"]
+  - id: log_004
+    category: login
+    text: "KYC pending है इसलिए login नहीं हो रहा"
+    alt: ["KYC pending hai isliye login nahi ho raha"]
+  - id: log_005
+    category: login
+    text: "truecaller में login नहीं हो रहा, unknown error दिखा रहा है"
+    alt: ["truecaller mein login nahi ho raha unknown error dikha raha hai"]
+  - id: log_006
+    category: login
+    text: "मैंने अपना password भूल गया, reset link नहीं आया"
+    alt: ["maine apna password bhool gaya reset link nahi aaya"]
+  - id: log_007
+    category: login
+    text: "wrong password डाला तो e403 आ गया, अब unlock कैसे करें?"
+    alt: ["wrong password dala to e403 aa gaya ab unlock kaise karein"]
+
+  # ------------------------------------------------------------------ install
+  - id: ins_001
+    category: install
+    text: "app install हो ही नहीं रहा, 0x80070005 error आ रहा है"
+    alt: ["app install ho hi nahi raha 0x80070005 error aa raha hai"]
+  - id: ins_002
+    category: install
+    text: "Instagram update करने पर crash हो रहा है"
+    alt: ["instagram update karne par crash ho raha hai"]
+  - id: ins_003
+    category: install
+    text: "मैंने reinstall किया पर फिर भी same issue आ रहा है"
+    alt: ["maine reinstall kiya par phir bhi same issue aa raha hai"]
+  - id: ins_004
+    category: install
+    text: "app version 2.4.1 पर यह bug है, upgrade कैसे करूँ?"
+    alt: ["app version 2.4.1 par ye bug hai upgrade kaise karun"]
+  - id: ins_005
+    category: install
+    text: "मेरा phone पुराना है, app support नहीं कर रहा"
+    alt: ["mera phone purana hai app support nahi kar raha"]
+  - id: ins_006
+    category: install
+    text: "clear cache करने का option कहाँ मिलेगा?"
+    alt: ["clear cache karne ka option kahan milega"]
+  - id: ins_007
+    category: install
+    text: "installation 90 percent पर अटक जाती है, फिर error e500"
+    alt: ["installation 90 percent par atak jati hai phir error e500"]
+
+  # --------------------------------------------------------------------- plan
+  - id: pln_001
+    category: plan
+    text: "मुझे prepaid से postpaid में switch करना है"
+    alt: ["mujhe prepaid se postpaid mein switch karna hai"]
+  - id: pln_002
+    category: plan
+    text: "family plan में नया member add नहीं हो रहा"
+    alt: ["family plan mein naya member add nahi ho raha"]
+  - id: pln_003
+    category: plan
+    text: "मेरा plan downgrade कर दीजिए basic plan में"
+    alt: ["mera plan downgrade kar dijiye basic plan mein"]
+  - id: pln_004
+    category: plan
+    text: "unlimited plan का price क्या है, 299 या 399?"
+    alt: ["unlimited plan ka price kya hai 299 ya 399"]
+  - id: pln_005
+    category: plan
+    text: "recharge करने पर data pack activate नहीं हुआ"
+    alt: ["recharge karne par data pack activate nahi hua"]
+  - id: pln_006
+    category: plan
+    text: "subscription renew date बदलनी है, 15 से 20 तारीख"
+    alt: ["subscription renew date badalni hai pandrah se bees tareekh"]
+  - id: pln_007
+    category: plan
+    text: "मुझे annual plan लेना है, कोई discount है क्या?"
+    alt: ["mujhe annual plan lena hai koi discount hai kya"]
+
+  # ------------------------------------------------------------------- device
+  - id: dev_001
+    category: device
+    text: "set top box खराब हो गया है, replacement चाहिए"
+    alt: ["set top box kharab ho gaya hai replacement chahiye"]
+  - id: dev_002
+    category: device
+    text: "नई SIM लगाई पर network नहीं आ रहा"
+    alt: ["nayi SIM lagayi par network nahi aa raha"]
+  - id: dev_003
+    category: device
+    text: "router की light red है, internet नहीं चल रहा"
+    alt: ["router ki light red hai internet nahi chal raha"]
+  - id: dev_004
+    category: device
+    text: "मेरा पुराना device upgrade करना है, exchange offer है?"
+    alt: ["mera purana device upgrade karna hai exchange offer hai"]
+  - id: dev_005
+    category: device
+    text: "remote काम नहीं कर रहा, बैटरी भी नई लगाई"
+    alt: ["remote kaam nahi kar raha battery bhi nayi lagayi"]
+  - id: dev_006
+    category: device
+    text: "box apne aap बार-बार restart हो रहा है"
+    alt: ["box apne aap baar baar restart ho raha hai"]
+
+  # --------------------------------------------------------------- error_code
+  - id: err_001
+    category: error_code
+    text: "screen पर err-502 दिखा रहा है, इसका मतलब क्या है?"
+    alt: ["screen par err-502 dikha raha hai iska matlab kya hai"]
+  - id: err_002
+    category: error_code
+    text: "मुझे e404 error मिल रहा है payment page पर"
+    alt: ["mujhe e404 error mil raha hai payment page par"]
+  - id: err_003
+    category: error_code
+    text: "0x80004005 आ रहा है जब मैं file upload करता हूँ"
+    alt: ["0x80004005 aa raha hai jab main file upload karta hoon"]
+  - id: err_004
+    category: error_code
+    text: "inc-45120 पर अभी status क्या है?"
+    alt: ["inc-45120 par abhi status kya hai"]
+  - id: err_005
+    category: error_code
+    text: "error code e400 आया है, please help कीजिए"
+    alt: ["error code e400 aaya hai please help kijiye"]
+  - id: err_006
+    category: error_code
+    text: "sr-4412 number दिया था, कोई response नहीं आया"
+    alt: ["sr-4412 number diya tha koi response nahi aaya"]
+  - id: err_007
+    category: error_code
+    text: "screen पर वही 503 error फिर से आ गया"
+    alt: ["screen par wahi 503 error phir se aa gaya"]
+
+  # ------------------------------------------------------------ ticket_status
+  - id: tkt_001
+    category: ticket_status
+    text: "मेरा complaint number ts-8891 है, update चाहिए"
+    alt: ["mera complaint number ts-8891 hai update chahiye"]
+  - id: tkt_002
+    category: ticket_status
+    text: "ticket कब तक resolve होगा? escalate कर दीजिए please"
+    alt: ["ticket kab tak resolve hoga escalate kar dijiye please"]
+  - id: tkt_003
+    category: ticket_status
+    text: "मैंने कल complaint दर्ज करवाई थी, कोई call नहीं आया"
+    alt: ["maine kal complaint darj karwayi thi koi call nahi aaya"]
+  - id: tkt_004
+    category: ticket_status
+    text: "escalation के बाद भी resolution नहीं मिला"
+    alt: ["escalation ke baad bhi resolution nahi mila"]
+  - id: tkt_005
+    category: ticket_status
+    text: "ticket number inc-45120 का status बता दीजिए"
+    alt: ["ticket number inc-45120 ka status bata dijiye"]
+  - id: tkt_006
+    category: ticket_status
+    text: "मेरा sr number sms पर भेज दीजिए"
+    alt: ["mera sr number sms par bhej dijiye"]
+
+  # ------------------------------------------------------------------ english
+  - id: eng_001
+    category: english
+    text: "I was charged twice this month, can you check my invoice please?"
+  - id: eng_002
+    category: english
+    text: "my internet keeps dropping, and I already restarted the router twice"
+  - id: eng_003
+    category: english
+    text: "I am getting error e401 every time I try to log in"
+  - id: eng_004
+    category: english
+    text: "can you escalate ticket ts-8891, it has been pending for a week"
+  - id: eng_005
+    category: english
+    text: "the app shows 0x80070005 during installation on my phone"
+  - id: eng_006
+    category: english
+    text: "please send the receipt for invoice 1299 to my registered email"
+  - id: eng_007
+    category: english
+    text: "my premium plan renewed automatically, I wanted the basic plan"
+  - id: eng_008
+    category: english
+    text: "the set top box restarts on its own, I think I need a replacement"
